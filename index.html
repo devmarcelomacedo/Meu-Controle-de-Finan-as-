@@ -1,0 +1,239 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Finance Pro</title>
+    <style>
+        :root {
+            --primary: #8b5cf6;
+            --secondary: #ec4899;
+            --success: #10b981;
+            --danger: #f43f5e;
+            --surface: #1e293b;
+            --bg: #0f172a;
+        }
+
+        * { box-sizing: border-box; font-family: 'Inter', system-ui, sans-serif; }
+
+        body {
+            background-color: var(--bg);
+            color: #f8fafc;
+            margin: 0;
+            padding: 20px;
+            min-height: 100vh;
+        }
+
+        .container { max-width: 480px; margin: 0 auto; }
+
+        /* Resumo de Cabeçalho */
+        .header-stats {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 12px;
+            margin-bottom: 20px;
+        }
+
+        .stat-card {
+            background: var(--surface);
+            padding: 15px;
+            border-radius: 20px;
+            border: 1px solid rgba(255,255,255,0.05);
+        }
+
+        .stat-label { font-size: 12px; color: #94a3b8; text-transform: uppercase; }
+        .stat-value { font-size: 18px; font-weight: 700; margin-top: 5px; }
+
+        /* Card Principal de Saldo */
+        .main-balance {
+            background: linear-gradient(135deg, var(--primary), var(--secondary));
+            padding: 30px;
+            border-radius: 24px;
+            text-align: center;
+            margin-bottom: 25px;
+            box-shadow: 0 10px 25px rgba(139, 92, 246, 0.3);
+        }
+
+        .main-balance h2 { margin: 0; font-size: 14px; opacity: 0.9; font-weight: 400; }
+        .main-balance .amount { font-size: 36px; font-weight: 800; margin-top: 10px; }
+
+        /* Formulário Elegante */
+        .card {
+            background: var(--surface);
+            border-radius: 24px;
+            padding: 20px;
+            margin-bottom: 20px;
+            border: 1px solid rgba(255,255,255,0.05);
+        }
+
+        .input-group { margin-bottom: 15px; }
+        
+        input, select {
+            width: 100%;
+            background: #0f172a;
+            border: 1px solid #334155;
+            padding: 14px;
+            border-radius: 12px;
+            color: white;
+            font-size: 16px;
+            outline: none;
+        }
+
+        input:focus { border-color: var(--primary); }
+
+        .btn-add {
+            width: 100%;
+            background: white;
+            color: black;
+            border: none;
+            padding: 16px;
+            border-radius: 12px;
+            font-weight: 700;
+            cursor: pointer;
+            transition: 0.2s;
+        }
+
+        .btn-add:active { transform: scale(0.98); }
+
+        /* Lista de Transações */
+        .transaction-item {
+            display: flex;
+            align-items: center;
+            padding: 15px;
+            background: rgba(255,255,255,0.03);
+            border-radius: 16px;
+            margin-bottom: 12px;
+            transition: 0.3s;
+        }
+
+        .icon-box {
+            width: 45px;
+            height: 45px;
+            border-radius: 12px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            margin-right: 15px;
+            font-size: 20px;
+        }
+
+        .item-info { flex: 1; }
+        .item-title { font-weight: 600; font-size: 15px; }
+        .item-sub { font-size: 12px; color: #94a3b8; }
+
+        .item-amount { font-weight: 700; text-align: right; }
+
+        .delete-btn {
+            margin-left: 15px;
+            background: none;
+            border: none;
+            color: #475569;
+            cursor: pointer;
+            font-size: 18px;
+        }
+
+        .income-bg { background: rgba(16, 185, 129, 0.15); color: var(--success); }
+        .expense-bg { background: rgba(244, 63, 94, 0.15); color: var(--danger); }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <div class="main-balance">
+        <h2>Meu Saldo Total</h2>
+        <div class="amount" id="total-balance">R$ 0,00</div>
+    </div>
+
+    <div class="header-stats">
+        <div class="stat-card">
+            <div class="stat-label">Entradas</div>
+            <div class="stat-value" id="total-income" style="color: var(--success)">R$ 0,00</div>
+        </div>
+        <div class="stat-card">
+            <div class="stat-label">Saídas</div>
+            <div class="stat-value" id="total-expense" style="color: var(--danger)">R$ 0,00</div>
+        </div>
+    </div>
+
+    <div class="card">
+        <form id="finance-form">
+            <div class="input-group"><input id="desc" placeholder="Descrição" required></div>
+            <div class="input-group"><input id="val" type="number" step="0.01" placeholder="Valor R$" required></div>
+            <div style="display: flex; gap: 10px; margin-bottom: 15px;">
+                <select id="mov-type">
+                    <option value="income">Entrada</option>
+                    <option value="expense">Saída</option>
+                </select>
+                <select id="cat">
+                    <option>Salário</option>
+                    <option>Alimentação</option>
+                    <option>Lazer</option>
+                    <option>Outros</option>
+                </select>
+            </div>
+            <button class="btn-add">Confirmar Lançamento</button>
+        </form>
+    </div>
+
+    <h3 style="margin-left: 10px; font-size: 16px; color: #94a3b8;">Histórico</h3>
+    <div id="history"></div>
+</div>
+
+<script>
+    let db = JSON.parse(localStorage.getItem('finance_data')) || [];
+
+    const updateUI = () => {
+        const history = document.getElementById('history');
+        const bal = document.getElementById('total-balance');
+        const inc = document.getElementById('total-income');
+        const exp = document.getElementById('total-expense');
+        
+        history.innerHTML = '';
+        let tBal = 0, tInc = 0, tExp = 0;
+
+        db.forEach((t, i) => {
+            const isInc = t.type === 'income';
+            isInc ? (tInc += t.val, tBal += t.val) : (tExp += t.val, tBal -= t.val);
+
+            history.innerHTML += `
+                <div class="transaction-item">
+                    <div class="icon-box ${isInc ? 'income-bg' : 'expense-bg'}">
+                        ${isInc ? '↑' : '↓'}
+                    </div>
+                    <div class="item-info">
+                        <div class="item-title">${t.desc}</div>
+                        <div class="item-sub">${t.cat}</div>
+                    </div>
+                    <div class="item-amount ${isInc ? 'income' : 'expense'}" style="color: ${isInc ? '#10b981' : '#f43f5e'}">
+                        ${isInc ? '' : '-'} ${t.val.toLocaleString('pt-BR', {style: 'currency', currency: 'BRL'})}
+                    </div>
+                    <button class="delete-btn" onclick="remove(${i})">✕</button>
+                </div>
+            `;
+        });
+
+        bal.innerText = tBal.toLocaleString('pt-BR', {style: 'currency', currency: 'BRL'});
+        inc.innerText = tInc.toLocaleString('pt-BR', {style: 'currency', currency: 'BRL'});
+        exp.innerText = tExp.toLocaleString('pt-BR', {style: 'currency', currency: 'BRL'});
+        
+        localStorage.setItem('finance_data', JSON.stringify(db));
+    };
+
+    document.getElementById('finance-form').onsubmit = (e) => {
+        e.preventDefault();
+        db.unshift({
+            desc: document.getElementById('desc').value,
+            val: parseFloat(document.getElementById('val').value),
+            type: document.getElementById('mov-type').value,
+            cat: document.getElementById('cat').value
+        });
+        e.target.reset();
+        updateUI();
+    };
+
+    window.remove = (i) => { db.splice(i, 1); updateUI(); };
+    updateUI();
+</script>
+
+</body>
+</html>
